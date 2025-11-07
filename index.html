@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <title>STL Directory — Shared Links</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --bg: #0f1115;
+        --surface: #151823;
+        --card: #191c27;
+        --line: #283044;
+        --text: #e9ecf2;
+        --muted: #9aa4b3;
+        --accent: #8b5cf6;
+        --accent2: #22d3ee;
+        --btn: #0c0f17;
+        --btn-line: #2a3246;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.6 "Inter", system-ui, Segoe UI, Arial;
+      }
+      a {
+        color: var(--accent2);
+        text-decoration: none;
+      }
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(
+          180deg,
+          rgba(139, 92, 246, 0.08),
+          transparent 80%
+        );
+      }
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .logo {
+        font-weight: 800;
+        letter-spacing: 0.5px;
+      }
+      .logo span {
+        color: var(--accent);
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 16px;
+      }
+      .site {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .row input {
+        flex: 1;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #0c0f17;
+        color: var(--text);
+      }
+      .btn {
+        border: 1px solid var(--btn-line);
+        background: var(--btn);
+        color: var(--text);
+        padding: 10px 14px;
+        border-radius: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .btn.primary {
+        background: linear-gradient(90deg, #34d399, #22d3ee);
+        border: 0;
+        color: #001018;
+        font-weight: 700;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .links {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .item {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        background: #121521;
+      }
+      .item small {
+        color: var(--muted);
+      }
+      .danger {
+        background: #2a1216;
+        border-color: #4a1b23;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 600px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="container header-inner">
+        <div class="logo">STL<span>Directory</span></div>
+        <nav>
+          <a href="#" style="text-decoration: none; color: #9aa4b3"
+            >Shared links</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Koplietojamo linku sadaļa -->
+      <section class="card">
+        <h2>Paste a direct model link (shared)</h2>
+        <p class="muted">
+          MakerWorld, Printables, Thingiverse, Cults3D, Creality Cloud, Thangs,
+          MyMiniFactory. Visi apmeklētāji redz vienu sarakstu.
+        </p>
+        <div class="row">
+          <input
+            id="modelLinkInput"
+            type="url"
+            placeholder="https://makerworld.com/en/models/..."
+          />
+          <button id="addModelBtn" class="btn primary">Add</button>
+        </div>
+        <div id="err" class="muted" style="margin-top: 8px"></div>
+        <div id="linksList" class="links"></div>
+      </section>
+
+      <!-- Galveno STL saitu per-site search (paliek kā iepriekš) -->
+      <section class="card" style="margin-top: 20px">
+        <h2>Main STL Websites</h2>
+        <p class="muted">
+          Katram blokam savs meklēšanas lauks. Ieraksti terminu → saite
+          automātiski ģenerējas.
+        </p>
+        <div id="sites" class="grid"></div>
+      </section>
+    </main>
+
+    <script>
+      const el = (s) => document.querySelector(s);
+      const linksList = el("#linksList");
+      const inputLink = el("#modelLinkInput");
+      const addBtn = el("#addModelBtn");
+      const err = el("#err");
+
+      // ========= Shared links (server) =========
+      async function fetchLinks() {
+        const r = await fetch("/api/links"); // GET
+        if (!r.ok) {
+          err.textContent = "Cannot load shared links.";
+          return [];
+        }
+        return r.json();
+      }
+      function linkItemHTML(rec) {
+        const d = new Date(rec.createdAt || Date.now());
+        const when = d.toLocaleString();
+        return `<div class="item" data-id="${rec.id}">
+        <div style="display:flex;flex-direction:column;">
+          <a href="${rec.url}" target="_blank" rel="noopener">${rec.url}</a>
+          <small>${when}</small>
+        </div>
+        <button class="btn danger" data-del="${rec.id}" title="Delete">Delete</button>
+      </div>`;
+      }
+      async function renderLinks() {
+        const data = await fetchLinks();
+        linksList.innerHTML = data.map(linkItemHTML).join("");
+        linksList.querySelectorAll("[data-del]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-del");
+            const r = await fetch("/api/links?id=" + encodeURIComponent(id), {
+              method: "DELETE",
+            });
+            if (r.ok) renderLinks();
+          });
+        });
+      }
+      function validateUrl(u) {
+        try {
+          const url = new URL(u);
+          const allow = [
+            "makerworld.com",
+            "www.printables.com",
+            "thingiverse.com",
+            "cults3d.com",
+            "www.crealitycloud.com",
+            "thangs.com",
+            "www.myminifactory.com",
+            "myminifactory.com",
+            "www.makerworld.com",
+          ];
+          return allow.some((d) => url.hostname.endsWith(d));
+        } catch (e) {
+          return false;
+        }
+      }
+      async function addLink() {
+        err.textContent = "";
+        const url = (inputLink.value || "").trim();
+        if (!url) {
+          err.textContent = "Ievadi URL.";
+          return;
+        }
+        if (!validateUrl(url)) {
+          err.textContent = "Atļauti tikai populārie STL domēni.";
+          return;
+        }
+        const r = await fetch("/api/links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        if (!r.ok) {
+          const t = await r.text();
+          err.textContent = "Neizdevās saglabāt: " + t;
+          return;
+        }
+        inputLink.value = "";
+        renderLinks();
+      }
+      addBtn.addEventListener("click", addLink);
+      inputLink.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addLink();
+      });
+
+      // ========= Per-site search zemāk (kā iepriekš) =========
+      const sitesWrap = el("#sites");
+      const SITES = [
+        {
+          key: "makerworld",
+          name: "MakerWorld",
+          base: "https://makerworld.com",
+          desc: "Bambu Lab community with projects & remixes.",
+          search: (q) =>
+            `https://makerworld.com/en/search/models?keyword=${encodeURIComponent(
+              q
+            )}`,
+        },
+        {
+          key: "printables",
+          name: "Printables",
+          base: "https://www.printables.com",
+          desc: "Prusa-backed hub of high-quality models.",
+          search: (q) =>
+            `https://www.printables.com/search/models?q=${encodeURIComponent(
+              q
+            )}`,
+        },
+        {
+          key: "thingiverse",
+          name: "Thingiverse",
+          base: "https://www.thingiverse.com",
+          desc: "Classic, huge archive of community models.",
+          search: (q) =>
+            `https://www.thingiverse.com/search?q=${encodeURIComponent(
+              q
+            )}&type=things`,
+        },
+        {
+          key: "cults3d",
+          name: "Cults3D",
+          base: "https://cults3d.com",
+          desc: "Commercial + free STL marketplace.",
+          search: (q) =>
+            `https://cults3d.com/en/search?q=${encodeURIComponent(q)}`,
+        },
+        {
+          key: "creality",
+          name: "Creality Cloud",
+          base: "https://www.crealitycloud.com",
+          desc: "Creality ecosystem models & presets.",
+          search: (q) =>
+            `https://www.crealitycloud.com/search?keyword=${encodeURIComponent(
+              q
+            )}`,
+        },
+        {
+          key: "thangs",
+          name: "Thangs",
+          base: "https://thangs.com",
+          desc: "3D model search with similarity & CAD focus.",
+          search: (q) => `https://thangs.com/search/${encodeURIComponent(q)}`,
+        },
+        {
+          key: "mmf",
+          name: "MyMiniFactory",
+          base: "https://www.myminifactory.com",
+          desc: "Lots of minis, props and art.",
+          search: (q) =>
+            `https://www.myminifactory.com/search/?query=${encodeURIComponent(
+              q
+            )}`,
+        },
+      ];
+      function badge(key) {
+        const letter = (key[0] || "?").toUpperCase();
+        return `<div style="width:28px;height:28px;border-radius:6px;background:#121521;display:grid;place-items:center;font-weight:800">${letter}</div>`;
+      }
+      function card(site) {
+        const inputId = `q_${site.key}`,
+          linkId = `lnk_${site.key}`;
+        return `<article class="card site">
+        <div style="display:flex;align-items:center;gap:10px">${badge(
+          site.key
+        )}<div style="font-weight:700">${site.name}</div></div>
+        <p class="muted" style="margin:0">${site.desc}</p>
+        <div class="row"><input id="${inputId}" type="search" placeholder="Search on ${
+          site.name
+        }…" autocomplete="off">
+        <a id="${linkId}" class="btn" href="${site.search(
+          ""
+        )}" target="_blank" rel="noopener">Search</a></div>
+        <div class="row"><a class="btn" href="${
+          site.base
+        }" target="_blank" rel="noopener">Open ${site.name}</a></div>
+      </article>`;
+      }
+      function renderSites() {
+        sitesWrap.innerHTML = SITES.map(card).join("");
+        SITES.forEach((site) => {
+          const input = document.getElementById(`q_${site.key}`);
+          const link = document.getElementById(`lnk_${site.key}`);
+          input.addEventListener("input", () => {
+            const q = (input.value || "").trim();
+            link.href = site.search(q);
+            link.textContent = q ? `Search “${q}”` : "Search";
+          });
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              const q = (input.value || "").trim();
+              link.href = site.search(q);
+              window.open(link.href, "_blank", "noopener");
+            }
+          });
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        renderSites();
+        renderLinks();
+      });
+    </script>
+  </body>
+</html>
